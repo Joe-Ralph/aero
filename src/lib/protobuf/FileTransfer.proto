@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package acoustictransfer;
+
+message FileMetadata {
+  string filename = 1;
+  int32 file_size = 2;
+  string mime_type = 3;
+  int32 total_chunks = 4;
+}
+
+message FileChunk {
+  int32 chunk_id = 1;
+  bytes payload = 2;
+}
+
+message ChunkRequest {
+  repeated int32 missing_chunk_ids = 1;
+}
+
+message TransferControl {
+  enum ControlType {
+    CHUNK_NACK = 0;
+    EOF = 1;
+    ACK = 2;
+  }
+  ControlType type = 1;
+  oneof payload {
+    ChunkRequest chunk_request = 2;
+  }
+}

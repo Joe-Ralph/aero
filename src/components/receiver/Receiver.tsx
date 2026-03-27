@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PermissionModal } from './PermissionModal';
 import { SoundwaveAnimation } from '../shared/SoundwaveAnimation';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
@@ -8,6 +9,7 @@ import { decodeMetadata, decodeChunk, isEOF, encodeChunkRequest } from '../../li
 type ReceiverView = 'permission' | 'listening' | 'receiving' | 'complete' | 'error';
 
 export function Receiver() {
+  const navigate = useNavigate();
   const [view, setView] = useState<ReceiverView>('permission');
   const [error, setError] = useState<string | null>(null);
   const [missingChunks, setMissingChunks] = useState<number[]>([]);
@@ -105,6 +107,7 @@ export function Receiver() {
     setMetadata(null);
     setMissingChunks([]);
     setError(null);
+    navigate('/');
   };
 
   return (

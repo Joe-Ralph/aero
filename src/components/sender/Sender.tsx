@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FilePicker } from './FilePicker';
 import { TransferEstimate } from './TransferEstimate';
 import { Transmitting } from './Transmitting';
@@ -7,6 +8,7 @@ import { useProtocol } from '../../hooks/useProtocol';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
 
 export function Sender() {
+  const navigate = useNavigate();
   const [view, setView] = useState<'picker' | 'estimate' | 'transmitting'>('picker');
   const { state: chunkingState, processFile, reset: resetChunking } = useChunking();
   const { state: protocolState, sendFile, reset: resetProtocol } = useProtocol();
@@ -34,11 +36,17 @@ export function Sender() {
     setView('picker');
   };
 
+  const handleBack = () => {
+    resetChunking();
+    resetProtocol();
+    navigate('/');
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4">
       <div className="max-w-lg mx-auto">
         <button
-          onClick={handleCancel}
+          onClick={handleBack}
           className="mb-6 text-slate-400 hover:text-white flex items-center gap-2"
         >
           ← Back

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { FilePicker } from './FilePicker';
 import { TransferEstimate } from './TransferEstimate';
 import { Transmitting } from './Transmitting';

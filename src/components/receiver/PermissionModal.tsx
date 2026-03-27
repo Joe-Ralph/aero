@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface PermissionModalProps {
   onGrant: () => void;
   onCancel: () => void;

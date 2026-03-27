@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { PermissionModal } from './PermissionModal';
 import { SoundwaveAnimation } from '../shared/SoundwaveAnimation';
 import { useAudioEngine } from '../../hooks/useAudioEngine';
-import { FileMetadata, decodeMetadata, decodeChunk, isEOF, encodeChunkRequest } from '../../lib/protobuf/schema';
+import type { FileMetadata } from '../../lib/protobuf/schema';
+import { decodeMetadata, decodeChunk, isEOF, encodeChunkRequest } from '../../lib/protobuf/schema';
 
 type ReceiverView = 'permission' | 'listening' | 'receiving' | 'complete' | 'error';
 
@@ -11,7 +12,7 @@ export function Receiver() {
   const [error, setError] = useState<string | null>(null);
   const [missingChunks, setMissingChunks] = useState<number[]>([]);
   
-  const { initialize, state: audioState, transmit, startReceiving, stopReceiving } = useAudioEngine();
+  const { initialize, transmit, startReceiving, stopReceiving } = useAudioEngine();
   const [receivedChunks, setReceivedChunks] = useState<Map<number, Uint8Array>>(new Map());
   const [metadata, setMetadata] = useState<FileMetadata | null>(null);
 
@@ -130,7 +131,7 @@ export function Receiver() {
             <div className="text-6xl mb-4">⚠️</div>
             <h3 className="text-xl font-semibold text-red-400 mb-2">Microphone Access Denied</h3>
             <p className="text-slate-400 text-sm mb-4">
-              Please enable microphone access in your browser settings to receive files.
+              {error || 'Please enable microphone access in your browser settings to receive files.'}
             </p>
             <button
               onClick={() => setView('permission')}

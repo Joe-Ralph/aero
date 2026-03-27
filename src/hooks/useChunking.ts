@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { CHUNK_SIZE } from '../lib/audio/constants';
-import { FileChunk } from '../lib/protobuf/schema';
+import type { FileChunk } from '../lib/protobuf/schema';
 
 interface ChunkingState {
   isProcessing: boolean;
@@ -10,6 +10,7 @@ interface ChunkingState {
     filename: string;
     file_size: number;
     mime_type: string;
+    total_chunks: number;
   } | null;
 }
 
@@ -54,6 +55,7 @@ export function useChunking(): ChunkingEngine {
           filename: file.name,
           file_size: file.size,
           mime_type: file.type || 'application/octet-stream',
+          total_chunks: totalChunks,
         },
       });
     } catch (err) {

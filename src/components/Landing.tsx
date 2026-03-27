@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface LandingProps {
   onSend: () => void;
   onReceive: () => void;

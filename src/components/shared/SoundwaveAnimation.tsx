@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface SoundwaveAnimationProps {
   isActive: boolean;
   className?: string;

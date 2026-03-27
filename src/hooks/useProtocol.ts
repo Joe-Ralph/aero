@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
-import { FileMetadata, FileChunk, encodeMetadata, decodeMetadata, encodeChunk, decodeChunk, encodeChunkRequest, decodeChunkRequest, encodeEOF, isEOF } from '../lib/protobuf/schema';
+import { useCallback, useState } from 'react';
+import type { FileMetadata, FileChunk } from '../lib/protobuf/schema';
+import { encodeMetadata, decodeMetadata, encodeChunk, decodeChunk, encodeChunkRequest, decodeChunkRequest, encodeEOF, isEOF } from '../lib/protobuf/schema';
 import { useAudioEngine } from './useAudioEngine';
-import { CHUNK_DELAY_MS, METADATA_REPEATS, METADATA_DELAY_MS, MAX_RETRY_ATTEMPTS } from '../lib/audio/constants';
+import { CHUNK_DELAY_MS, METADATA_REPEATS, METADATA_DELAY_MS } from '../lib/audio/constants';
 
 interface ProtocolState {
   phase: 'idle' | 'sending-metadata' | 'sending-chunks' | 'receiving-metadata' | 'receiving-chunks' | 'complete';
@@ -28,10 +29,6 @@ export function useProtocol(): Protocol {
     metadata: null,
     error: null,
   });
-  
-  const missingChunksRef = useRef<Set<number>>(new Set());
-  const retryCountRef = useRef<Map<number, number>>(new Map());
-  const handleReceivedChunkRef = useRef<((data: Uint8Array) => void) | null>(null);
 
   const sendFile = useCallback(async (chunks: FileChunk[], metadata: FileMetadata) => {
     setState(prev => ({ ...prev, phase: 'sending-metadata', error: null }));
@@ -129,8 +126,6 @@ export function useProtocol(): Protocol {
       metadata: null,
       error: null,
     });
-    missingChunksRef.current.clear();
-    retryCountRef.current.clear();
   }, [stopReceiving]);
 
   return {

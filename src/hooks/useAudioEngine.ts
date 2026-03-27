@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import Quiet from 'quietjs';
+import Quiet from '@moxon6/quiet-js';
 import { QUIET_PROFILE } from '../lib/audio/constants';
 
 interface AudioEngineState {

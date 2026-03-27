@@ -1,4 +1,3 @@
-import React from 'react';
 import { calculateTransferTime } from '../../hooks/useChunking';
 
 interface TransferEstimateProps {

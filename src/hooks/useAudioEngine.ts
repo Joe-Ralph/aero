@@ -12,6 +12,7 @@ interface AudioEngineState {
 interface AudioEngine {
   state: AudioEngineState;
   initialize: () => Promise<void>;
+  requestMicrophone: () => Promise<void>;
   transmit: (data: Uint8Array) => Promise<void>;
   startReceiving: (onChunk: (data: Uint8Array) => void) => void;
   stopReceiving: () => void;
@@ -32,6 +33,15 @@ export function useAudioEngine(): AudioEngine {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const receiverRef = useRef<any>(null);
   const onChunkRef = useRef<((data: Uint8Array) => void) | null>(null);
+
+  const requestMicrophone = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+    } catch (err) {
+      throw new Error('Microphone access denied. Please enable microphone permissions in your browser settings.');
+    }
+  }, []);
 
   const initialize = useCallback(async () => {
     try {
@@ -103,6 +113,7 @@ export function useAudioEngine(): AudioEngine {
   return {
     state,
     initialize,
+    requestMicrophone,
     transmit,
     startReceiving,
     stopReceiving,

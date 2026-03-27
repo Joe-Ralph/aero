@@ -14,12 +14,13 @@ export function Receiver() {
   const [error, setError] = useState<string | null>(null);
   const [missingChunks, setMissingChunks] = useState<number[]>([]);
   
-  const { initialize, transmit, startReceiving, stopReceiving } = useAudioEngine();
+  const { initialize, requestMicrophone, transmit, startReceiving, stopReceiving } = useAudioEngine();
   const [receivedChunks, setReceivedChunks] = useState<Map<number, Uint8Array>>(new Map());
   const [metadata, setMetadata] = useState<FileMetadata | null>(null);
 
   const handleGrantPermission = async () => {
     try {
+      await requestMicrophone();
       await initialize();
       setView('listening');
       startReceiving(handleReceivedData);

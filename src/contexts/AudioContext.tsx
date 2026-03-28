@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import Quiet from '@moxon6/quiet-js';
-import { QUIET_PROFILE } from '../lib/audio/constants';
+import profiles from '@moxon6/quiet-js/profiles';
+
+const PROFILE = profiles['audible-7k-channel-0'];
 
 interface AudioEngineState {
   isReady: boolean;
@@ -60,7 +62,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         await ctx.resume();
       }
       
-      const profile = QUIET_PROFILE;
+      const profile = PROFILE;
       
       if (!quietRef.current) {
         quietRef.current = new Quiet(ctx, profile);

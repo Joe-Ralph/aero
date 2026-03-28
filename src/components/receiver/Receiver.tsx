@@ -17,11 +17,13 @@ export function Receiver() {
   const { initialize, requestMicrophone, transmit, startReceiving, stopReceiving } = useAudioEngine();
   const [receivedChunks, setReceivedChunks] = useState<Map<number, Uint8Array>>(new Map());
   const [metadata, setMetadata] = useState<FileMetadata | null>(null);
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
 
   const handleGrantPermission = async () => {
     try {
-      await requestMicrophone();
-      await initialize();
+      const stream = await requestMicrophone();
+      setMicStream(stream);
+      await initialize(stream);
       setView('listening');
       startReceiving(handleReceivedData);
     } catch (err) {
@@ -103,6 +105,10 @@ export function Receiver() {
 
   const handleBack = () => {
     stopReceiving();
+    if (micStream) {
+      micStream.getTracks().forEach(track => track.stop());
+      setMicStream(null);
+    }
     setView('permission');
     setReceivedChunks(new Map());
     setMetadata(null);

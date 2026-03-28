@@ -11,8 +11,8 @@ interface AudioEngineState {
 
 interface AudioEngine {
   state: AudioEngineState;
-  initialize: () => Promise<void>;
-  requestMicrophone: () => Promise<void>;
+  initialize: (stream?: MediaStream) => Promise<void>;
+  requestMicrophone: () => Promise<MediaStream>;
   transmit: (data: Uint8Array) => Promise<void>;
   startReceiving: (onChunk: (data: Uint8Array) => void) => void;
   stopReceiving: () => void;
@@ -37,13 +37,14 @@ export function useAudioEngine(): AudioEngine {
   const requestMicrophone = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop());
+      // Keep stream active - don't stop it
+      return stream;
     } catch (err) {
       throw new Error('Microphone access denied. Please enable microphone permissions in your browser settings.');
     }
   }, []);
 
-  const initialize = useCallback(async () => {
+  const initialize = useCallback(async (_stream?: MediaStream) => {
     try {
       setState(prev => ({ ...prev, error: null }));
       await Quiet.init();
@@ -53,10 +54,9 @@ export function useAudioEngine(): AudioEngine {
       receiverRef.current = Quiet.createReceiver(profile);
       setState(prev => ({ ...prev, isReady: true }));
     } catch (err) {
-      setState(prev => ({ 
-        ...prev, 
-        error: err instanceof Error ? err.message : 'Failed to initialize audio' 
-      }));
+      const errorMessage = err instanceof Error ? err.message : 'Failed to initialize audio';
+      setState(prev => ({ ...prev, error: errorMessage }));
+      throw err;
     }
   }, []);
 

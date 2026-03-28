@@ -3,15 +3,19 @@ import { Landing } from './components/Landing';
 import { Sender } from './components/sender/Sender';
 import { Receiver } from './components/receiver/Receiver';
 
+import { AudioProvider } from './contexts/AudioContext';
+
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingWrapper />} />
-        <Route path="/send" element={<Sender />} />
-        <Route path="/receive" element={<Receiver />} />
-      </Routes>
-    </BrowserRouter>
+    <AudioProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingWrapper />} />
+          <Route path="/send" element={<Sender />} />
+          <Route path="/receive" element={<Receiver />} />
+        </Routes>
+      </BrowserRouter>
+    </AudioProvider>
   );
 }
 

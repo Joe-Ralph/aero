@@ -44,32 +44,27 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const initialize = useCallback(async (stream?: MediaStream) => {
     try {
       setState(prev => ({ ...prev, error: null }));
-      console.log('Initializing audio...');
+      
+      // Use setTimeout to ensure UI doesn't block
+      await new Promise(resolve => setTimeout(resolve, 0));
       
       // Only create a new AudioContext if one doesn't exist
       if (!audioContextInternalRef.current) {
-        console.log('Creating AudioContext...');
         audioContextInternalRef.current = new window.AudioContext();
       }
       
       const ctx = audioContextInternalRef.current;
-      console.log('AudioContext state:', ctx.state);
       
       // Resume audio context if suspended (browser requirement)
       if (ctx.state === 'suspended') {
-        console.log('Resuming AudioContext...');
         await ctx.resume();
       }
       
       const profile = QUIET_PROFILE;
-      console.log('Using profile:', profile);
       
       if (!quietRef.current) {
-        console.log('Creating Quiet instance...');
         quietRef.current = new Quiet(ctx, profile);
-        console.log('Calling Quiet.init()...');
         await quietRef.current.init();
-        console.log('Quiet.init() complete');
       }
       
       if (stream) {
@@ -77,7 +72,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       
       setState(prev => ({ ...prev, isReady: true }));
-      console.log('Audio initialization complete');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to initialize audio';
       console.error('Audio init error:', errorMessage);
@@ -99,19 +93,23 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setState(prev => ({ ...prev, isTransmitting: true }));
     try {
       const payload = new TextDecoder().decode(data);
-      console.log('Transmitting:', payload.length, 'bytes');
       
-      // Use a promise to ensure non-blocking
+      // Yield to UI before transmitting
+      await new Promise(resolve => setTimeout(resolve, 0));
+      
+      // Use setTimeout to run in next event loop tick
       await new Promise<void>((resolve, reject) => {
-        const result = quietRef.current?.transmit({ payload, clampFrame: false });
-        if (result && typeof result.then === 'function') {
-          result.then(resolve).catch(reject);
-        } else {
-          resolve();
+        try {
+          const result = quietRef.current?.transmit({ payload, clampFrame: false });
+          if (result && typeof result.then === 'function') {
+            result.then(() => resolve()).catch(reject);
+          } else {
+            resolve();
+          }
+        } catch (e) {
+          reject(e);
         }
       });
-      
-      console.log('Transmit complete');
     } catch (err) {
       console.error('Transmit error:', err);
       throw err;

@@ -1,16 +1,19 @@
 interface SoundwaveAnimationProps {
   isActive: boolean;
   className?: string;
+  isError?: boolean;
 }
 
-export function SoundwaveAnimation({ isActive, className = '' }: SoundwaveAnimationProps) {
+export function SoundwaveAnimation({ isActive, className = '', isError = false }: SoundwaveAnimationProps) {
+  const colorClass = isError ? 'bg-red-400' : 'bg-cyan-400';
+  
   return (
     <div className={`flex items-center justify-center gap-1 ${className}`}>
       {[...Array(5)].map((_, i) => (
         <div
           key={i}
           className={`
-            w-1 bg-cyan-400 rounded-full
+            w-1 rounded-full ${colorClass}
             ${isActive ? 'animate-pulse' : ''}
           `}
           style={{

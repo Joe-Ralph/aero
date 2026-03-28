@@ -11,7 +11,7 @@ export function Sender() {
   const navigate = useNavigate();
   const [view, setView] = useState<'picker' | 'estimate' | 'transmitting'>('picker');
   const { state: chunkingState, processFile, reset: resetChunking } = useChunking();
-  const { state: protocolState, sendFile, reset: resetProtocol } = useProtocol();
+  const { state: protocolState, sendFile, reset: resetProtocol, cancel, isTransmitting } = useProtocol();
   const { initialize, state: audioState } = useAudioEngine();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -29,6 +29,10 @@ export function Sender() {
     try {
       await initialize();
       await sendFile(chunkingState.chunks, chunkingState.metadata);
+      
+      if (protocolState.phase === 'cancelled') {
+        handleCancel();
+      }
     } catch (err) {
       console.error('Transfer failed:', err);
       setView('picker');
@@ -36,13 +40,17 @@ export function Sender() {
   };
 
   const handleCancel = () => {
-    resetChunking();
-    resetProtocol();
-    setSelectedFile(null);
-    setView('picker');
+    cancel();
+    setTimeout(() => {
+      resetChunking();
+      resetProtocol();
+      setSelectedFile(null);
+      setView('picker');
+    }, 100);
   };
 
   const handleBack = () => {
+    if (isTransmitting) return;
     resetChunking();
     resetProtocol();
     navigate('/');
@@ -53,7 +61,14 @@ export function Sender() {
       <div className="max-w-lg mx-auto">
         <button
           onClick={handleBack}
-          className="mb-6 text-slate-400 hover:text-white flex items-center gap-2"
+          disabled={isTransmitting}
+          className={`
+            mb-6 flex items-center gap-2 transition-all
+            ${isTransmitting 
+              ? 'text-slate-600 cursor-not-allowed' 
+              : 'text-slate-400 hover:text-white'
+            }
+          `}
         >
           ← Back
         </button>
@@ -79,6 +94,7 @@ export function Sender() {
             totalChunks={protocolState.totalChunks}
             statusMessage={protocolState.statusMessage}
             onCancel={handleCancel}
+            isCancelling={protocolState.phase === 'cancelled'}
           />
         )}
       </div>

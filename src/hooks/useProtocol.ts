@@ -1,11 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import type { FileMetadata, FileChunk } from '../lib/protobuf/schema';
 import { encodeMetadata, decodeMetadata, encodeChunk, decodeChunk, encodeChunkRequest, decodeChunkRequest, encodeEOF, isEOF } from '../lib/protobuf/schema';
 import { useAudioEngine } from './useAudioEngine';
 import { CHUNK_DELAY_MS, METADATA_REPEATS, METADATA_DELAY_MS } from '../lib/audio/constants';
 
 interface ProtocolState {
-  phase: 'idle' | 'sending-metadata' | 'sending-chunks' | 'sending-eof' | 'receiving-metadata' | 'receiving-chunks' | 'complete';
+  phase: 'idle' | 'sending-metadata' | 'sending-chunks' | 'sending-eof' | 'receiving-metadata' | 'receiving-chunks' | 'complete' | 'cancelled';
   progress: number;
   currentChunk: number;
   totalChunks: number;
@@ -21,6 +21,8 @@ interface Protocol {
   startReceiving: () => void;
   requestMissingChunks: (missingIds: number[]) => Promise<void>;
   reset: () => void;
+  cancel: () => void;
+  isTransmitting: boolean;
 }
 
 export function useProtocol(): Protocol {
@@ -35,8 +37,22 @@ export function useProtocol(): Protocol {
     metadata: null,
     error: null,
   });
+  
+  const cancelledRef = useRef(false);
+
+  const isTransmitting = state.phase === 'sending-metadata' || 
+                         state.phase === 'sending-chunks' || 
+                         state.phase === 'sending-eof';
+
+  const cancel = useCallback(() => {
+    cancelledRef.current = true;
+    setState(prev => ({ ...prev, phase: 'cancelled', statusMessage: 'Cancelling...' }));
+    stopReceiving();
+  }, [stopReceiving]);
 
   const sendFile = useCallback(async (chunks: FileChunk[], metadata: FileMetadata) => {
+    cancelledRef.current = false;
+    
     setState(prev => ({ 
       ...prev, 
       phase: 'sending-metadata', 
@@ -48,6 +64,8 @@ export function useProtocol(): Protocol {
     
     const encodedMeta = encodeMetadata(metadata);
     for (let i = 0; i < METADATA_REPEATS; i++) {
+      if (cancelledRef.current) return;
+      
       setState(prev => ({ 
         ...prev, 
         statusMessage: `Sending file info (${i + 1}/${METADATA_REPEATS})...`
@@ -56,6 +74,8 @@ export function useProtocol(): Protocol {
       await new Promise(r => setTimeout(r, METADATA_DELAY_MS));
     }
 
+    if (cancelledRef.current) return;
+
     setState(prev => ({ 
       ...prev, 
       phase: 'sending-chunks',
@@ -63,6 +83,8 @@ export function useProtocol(): Protocol {
     }));
     
     for (let i = 0; i < chunks.length; i++) {
+      if (cancelledRef.current) return;
+      
       const chunk = chunks[i];
       const encoded = encodeChunk(chunk);
       
@@ -85,6 +107,8 @@ export function useProtocol(): Protocol {
       await new Promise(r => setTimeout(r, CHUNK_DELAY_MS));
     }
 
+    if (cancelledRef.current) return;
+
     setState(prev => ({ 
       ...prev, 
       phase: 'sending-eof',
@@ -93,6 +117,8 @@ export function useProtocol(): Protocol {
 
     const eof = encodeEOF();
     await transmit(eof);
+
+    if (cancelledRef.current) return;
 
     setState(prev => ({ 
       ...prev, 
@@ -179,5 +205,7 @@ export function useProtocol(): Protocol {
     startReceiving: startReceivingHandler,
     requestMissingChunks,
     reset,
+    cancel,
+    isTransmitting,
   };
 }

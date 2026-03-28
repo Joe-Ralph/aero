@@ -5,8 +5,11 @@ import { useAudioEngine } from './useAudioEngine';
 import { CHUNK_DELAY_MS, METADATA_REPEATS, METADATA_DELAY_MS } from '../lib/audio/constants';
 
 interface ProtocolState {
-  phase: 'idle' | 'sending-metadata' | 'sending-chunks' | 'receiving-metadata' | 'receiving-chunks' | 'complete';
+  phase: 'idle' | 'sending-metadata' | 'sending-chunks' | 'sending-eof' | 'receiving-metadata' | 'receiving-chunks' | 'complete';
   progress: number;
+  currentChunk: number;
+  totalChunks: number;
+  statusMessage: string;
   receivedChunks: Map<number, Uint8Array>;
   metadata: FileMetadata | null;
   error: string | null;
@@ -25,21 +28,39 @@ export function useProtocol(): Protocol {
   const [state, setState] = useState<ProtocolState>({
     phase: 'idle',
     progress: 0,
+    currentChunk: 0,
+    totalChunks: 0,
+    statusMessage: 'Preparing...',
     receivedChunks: new Map(),
     metadata: null,
     error: null,
   });
 
   const sendFile = useCallback(async (chunks: FileChunk[], metadata: FileMetadata) => {
-    setState(prev => ({ ...prev, phase: 'sending-metadata', error: null }));
+    setState(prev => ({ 
+      ...prev, 
+      phase: 'sending-metadata', 
+      error: null,
+      totalChunks: chunks.length,
+      currentChunk: 0,
+      statusMessage: `Sending file info (${METADATA_REPEATS} times)...`
+    }));
     
     const encodedMeta = encodeMetadata(metadata);
     for (let i = 0; i < METADATA_REPEATS; i++) {
+      setState(prev => ({ 
+        ...prev, 
+        statusMessage: `Sending file info (${i + 1}/${METADATA_REPEATS})...`
+      }));
       await transmit(encodedMeta);
       await new Promise(r => setTimeout(r, METADATA_DELAY_MS));
     }
 
-    setState(prev => ({ ...prev, phase: 'sending-chunks' }));
+    setState(prev => ({ 
+      ...prev, 
+      phase: 'sending-chunks',
+      statusMessage: 'Sending file data...'
+    }));
     
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
@@ -57,15 +78,28 @@ export function useProtocol(): Protocol {
       setState(prev => ({
         ...prev,
         progress: ((i + 1) / chunks.length) * 100,
+        currentChunk: i + 1,
+        statusMessage: `Sending chunk ${i + 1} of ${chunks.length}...`,
       }));
       
       await new Promise(r => setTimeout(r, CHUNK_DELAY_MS));
     }
 
+    setState(prev => ({ 
+      ...prev, 
+      phase: 'sending-eof',
+      statusMessage: 'Finalizing transfer...'
+    }));
+
     const eof = encodeEOF();
     await transmit(eof);
 
-    setState(prev => ({ ...prev, phase: 'complete', progress: 100 }));
+    setState(prev => ({ 
+      ...prev, 
+      phase: 'complete', 
+      progress: 100,
+      statusMessage: 'Transfer complete!'
+    }));
   }, [transmit]);
 
   const handleReceivedChunk = useCallback((data: Uint8Array) => {
@@ -130,6 +164,9 @@ export function useProtocol(): Protocol {
     setState({
       phase: 'idle',
       progress: 0,
+      currentChunk: 0,
+      totalChunks: 0,
+      statusMessage: 'Preparing...',
       receivedChunks: new Map(),
       metadata: null,
       error: null,

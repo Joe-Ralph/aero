@@ -75,6 +75,9 @@ export function Sender() {
           <Transmitting
             filename={selectedFile.name}
             progress={protocolState.progress}
+            currentChunk={protocolState.currentChunk}
+            totalChunks={protocolState.totalChunks}
+            statusMessage={protocolState.statusMessage}
             onCancel={handleCancel}
           />
         )}

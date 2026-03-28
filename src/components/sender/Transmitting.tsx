@@ -3,10 +3,20 @@ import { SoundwaveAnimation } from '../shared/SoundwaveAnimation';
 interface TransmittingProps {
   filename: string;
   progress: number;
+  currentChunk: number;
+  totalChunks: number;
+  statusMessage: string;
   onCancel: () => void;
 }
 
-export function Transmitting({ filename, progress, onCancel }: TransmittingProps) {
+export function Transmitting({ 
+  filename, 
+  progress, 
+  currentChunk, 
+  totalChunks,
+  statusMessage,
+  onCancel 
+}: TransmittingProps) {
   return (
     <div className="text-center">
       <div className="mb-8">
@@ -14,7 +24,14 @@ export function Transmitting({ filename, progress, onCancel }: TransmittingProps
       </div>
       
       <h3 className="text-xl font-semibold text-white mb-2">Transmitting...</h3>
-      <p className="text-slate-400 mb-6">{filename}</p>
+      <p className="text-slate-400 mb-2">{filename}</p>
+      
+      <div className="bg-slate-800/50 rounded-xl p-4 mb-6">
+        <p className="text-cyan-400 font-medium mb-1">{statusMessage}</p>
+        <p className="text-slate-500 text-sm">
+          {totalChunks > 0 ? `Chunk ${currentChunk} of ${totalChunks}` : 'Preparing...'}
+        </p>
+      </div>
 
       <div className="w-full bg-slate-700 rounded-full h-3 mb-2 overflow-hidden">
         <div

@@ -33,13 +33,17 @@ export function Receiver() {
   };
 
   const handleReceivedData = useCallback(async (data: Uint8Array) => {
+    console.log('handleReceivedData called with', data.length, 'bytes');
+    
     if (isEOF(data)) {
+      console.log('EOF received');
       setView('complete');
       return;
     }
 
     const meta = decodeMetadata(data);
     if (meta && !metadata) {
+      console.log('Metadata received:', meta);
       setMetadata(meta);
       setView('receiving');
       return;
@@ -47,6 +51,7 @@ export function Receiver() {
 
     const chunk = decodeChunk(data);
     if (chunk) {
+      console.log('Chunk received:', chunk.chunk_id, 'payload length:', chunk.payload.length);
       setReceivedChunks(prev => {
         if (prev.has(chunk.chunk_id)) return prev;
         const newChunks = new Map(prev);
@@ -58,6 +63,8 @@ export function Receiver() {
         
         return newChunks;
       });
+    } else {
+      console.log('Could not decode chunk, data:', new TextDecoder().decode(data).slice(0, 50));
     }
   }, [metadata]);
 

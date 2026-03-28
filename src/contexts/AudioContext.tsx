@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import Quiet from '@moxon6/quiet-js';
 import profiles from '@moxon6/quiet-js/profiles';
+import { QUIET_PROFILE_NAME } from '../lib/audio/constants';
 
-const PROFILE = profiles['audible-7k-channel-0'];
+const PROFILE = profiles[QUIET_PROFILE_NAME];
 
 interface AudioEngineState {
   isReady: boolean;
@@ -56,17 +57,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       
       const ctx = audioContextInternalRef.current;
+      console.log('AudioContext state:', ctx.state);
       
       // Resume audio context if suspended (browser requirement)
       if (ctx.state === 'suspended') {
         await ctx.resume();
       }
       
+      console.log('Using profile:', QUIET_PROFILE_NAME);
       const profile = PROFILE;
       
       if (!quietRef.current) {
+        console.log('Creating Quiet with profile...');
         quietRef.current = new Quiet(ctx, profile);
+        console.log('Calling Quiet.init()...');
         await quietRef.current.init();
+        console.log('Quiet initialized successfully');
       }
       
       if (stream) {
@@ -125,11 +131,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       throw new Error('Audio not initialized');
     }
     
+    console.log('Starting receiver...');
+    
     quietRef.current.receive((payload: string) => {
+      console.log('Received payload:', payload);
       const data = new TextEncoder().encode(payload);
       onChunk(data);
     });
     
+    console.log('Receiver started, waiting for data...');
     setState(prev => ({ ...prev, isReceiving: true }));
   }, []);
 

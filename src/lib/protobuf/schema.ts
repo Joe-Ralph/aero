@@ -21,32 +21,34 @@ export interface TransferControl {
   chunk_request?: ChunkRequest;
 }
 
+// Simple text-based encoding with clear delimiters
+const METADATA_PREFIX = 'META:';
+const CHUNK_PREFIX = 'CHUNK:';
+const EOF_PREFIX = 'EOF:';
+const NACK_PREFIX = 'NACK:';
+
 export function encodeMetadata(meta: FileMetadata): Uint8Array {
-  const parts: string[] = [];
-  parts.push(`1${meta.filename.length.toString().padStart(3, '0')}${meta.filename}`);
-  parts.push(`2${meta.file_size.toString().length.toString().padStart(3, '0')}${meta.file_size}`);
-  parts.push(`3${meta.mime_type.length.toString().padStart(3, '0')}${meta.mime_type}`);
-  parts.push(`4${meta.total_chunks.toString().length.toString().padStart(3, '0')}${meta.total_chunks}`);
-  return new TextEncoder().encode(parts.join('|'));
+  const data = {
+    f: meta.filename,
+    s: meta.file_size,
+    m: meta.mime_type,
+    t: meta.total_chunks,
+  };
+  const json = JSON.stringify(data);
+  return new TextEncoder().encode(METADATA_PREFIX + json);
 }
 
 export function decodeMetadata(data: Uint8Array): FileMetadata | null {
   try {
     const str = new TextDecoder().decode(data);
-    const parts = str.split('|');
-    const meta: Record<string, string> = {};
-    for (const part of parts) {
-      if (part.length < 4) continue;
-      const fieldId = part[0];
-      const len = parseInt(part.slice(1, 4), 10);
-      const value = part.slice(4, 4 + len);
-      meta[fieldId] = value;
-    }
+    if (!str.startsWith(METADATA_PREFIX)) return null;
+    const json = str.slice(METADATA_PREFIX.length);
+    const parsed = JSON.parse(json);
     return {
-      filename: meta['1'] || '',
-      file_size: parseInt(meta['2'] || '0', 10),
-      mime_type: meta['3'] || 'application/octet-stream',
-      total_chunks: parseInt(meta['4'] || '0', 10),
+      filename: parsed.f || '',
+      file_size: parsed.s || 0,
+      mime_type: parsed.m || 'application/octet-stream',
+      total_chunks: parsed.t || 0,
     };
   } catch {
     return null;
@@ -54,50 +56,53 @@ export function decodeMetadata(data: Uint8Array): FileMetadata | null {
 }
 
 export function encodeChunk(chunk: FileChunk): Uint8Array {
-  const id = chunk.chunk_id.toString().padStart(6, '0');
-  const len = chunk.payload.length.toString().padStart(4, '0');
-  const combined = id + len + Array.from(chunk.payload).join(',');
-  return new TextEncoder().encode(combined);
+  const data = {
+    id: chunk.chunk_id,
+    p: Array.from(chunk.payload),
+  };
+  const json = JSON.stringify(data);
+  return new TextEncoder().encode(CHUNK_PREFIX + json);
 }
 
 export function decodeChunk(data: Uint8Array): FileChunk | null {
   try {
     const str = new TextDecoder().decode(data);
-    if (str.length < 10) return null;
-    const chunk_id = parseInt(str.slice(0, 6), 10);
-    const len = parseInt(str.slice(6, 10), 10);
-    const payloadStr = str.slice(10);
-    const payloadArr = payloadStr.split(',').filter(x => x).map(x => parseInt(x, 10));
-    if (payloadArr.length !== len) return null;
-    return { chunk_id, payload: new Uint8Array(payloadArr) };
+    if (!str.startsWith(CHUNK_PREFIX)) return null;
+    const json = str.slice(CHUNK_PREFIX.length);
+    const parsed = JSON.parse(json);
+    return {
+      chunk_id: parsed.id,
+      payload: new Uint8Array(parsed.p),
+    };
   } catch {
     return null;
   }
 }
 
 export function encodeChunkRequest(request: ChunkRequest): Uint8Array {
-  const ids = request.missing_chunk_ids.map(id => id.toString().padStart(6, '0')).join(',');
-  return new TextEncoder().encode(`NACK:${ids}`);
+  const json = JSON.stringify({ ids: request.missing_chunk_ids });
+  return new TextEncoder().encode(NACK_PREFIX + json);
 }
 
 export function decodeChunkRequest(data: Uint8Array): ChunkRequest | null {
   try {
     const str = new TextDecoder().decode(data);
-    if (!str.startsWith('NACK:')) return null;
-    const ids = str.slice(5).split(',').filter(x => x).map(x => parseInt(x, 10));
-    return { missing_chunk_ids: ids };
+    if (!str.startsWith(NACK_PREFIX)) return null;
+    const json = str.slice(NACK_PREFIX.length);
+    const parsed = JSON.parse(json);
+    return { missing_chunk_ids: parsed.ids || [] };
   } catch {
     return null;
   }
 }
 
 export function encodeEOF(): Uint8Array {
-  return new TextEncoder().encode('EOF:');
+  return new TextEncoder().encode(EOF_PREFIX);
 }
 
 export function isEOF(data: Uint8Array): boolean {
   try {
-    return new TextDecoder().decode(data).startsWith('EOF:');
+    return new TextDecoder().decode(data).startsWith(EOF_PREFIX);
   } catch {
     return false;
   }

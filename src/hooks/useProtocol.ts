@@ -44,7 +44,15 @@ export function useProtocol(): Protocol {
     for (let i = 0; i < chunks.length; i++) {
       const chunk = chunks[i];
       const encoded = encodeChunk(chunk);
-      await transmit(encoded);
+      
+      try {
+        await transmit(encoded);
+      } catch (err) {
+        console.error('Transmit error:', err);
+      }
+      
+      // Yield to UI thread between chunks
+      await new Promise(r => setTimeout(r, 0));
       
       setState(prev => ({
         ...prev,

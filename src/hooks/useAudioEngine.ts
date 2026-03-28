@@ -27,6 +27,7 @@ export function useAudioEngine(): AudioEngine {
   });
   
   const quietRef = useRef<Quiet | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const requestMicrophone = useCallback(async () => {
@@ -42,10 +43,16 @@ export function useAudioEngine(): AudioEngine {
     try {
       setState(prev => ({ ...prev, error: null }));
       
-      const audioContext = new AudioContext();
+      audioContextRef.current = new AudioContext();
+      
+      // Resume audio context if suspended (browser requirement)
+      if (audioContextRef.current.state === 'suspended') {
+        await audioContextRef.current.resume();
+      }
+      
       const profile = QUIET_PROFILE;
       
-      quietRef.current = new Quiet(audioContext, profile);
+      quietRef.current = new Quiet(audioContextRef.current, profile);
       await quietRef.current.init();
       
       if (stream) {
@@ -55,19 +62,29 @@ export function useAudioEngine(): AudioEngine {
       setState(prev => ({ ...prev, isReady: true }));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to initialize audio';
+      console.error('Audio init error:', errorMessage);
       setState(prev => ({ ...prev, error: errorMessage }));
       throw err;
     }
   }, []);
 
   const transmit = useCallback(async (data: Uint8Array) => {
-    if (!quietRef.current) {
+    if (!quietRef.current || !audioContextRef.current) {
       throw new Error('Audio not initialized');
     }
+    
+    // Ensure audio context is running
+    if (audioContextRef.current.state === 'suspended') {
+      await audioContextRef.current.resume();
+    }
+    
     setState(prev => ({ ...prev, isTransmitting: true }));
     try {
       const payload = new TextDecoder().decode(data);
       await quietRef.current.transmit({ payload, clampFrame: false });
+    } catch (err) {
+      console.error('Transmit error:', err);
+      throw err;
     } finally {
       setState(prev => ({ ...prev, isTransmitting: false }));
     }
@@ -98,6 +115,9 @@ export function useAudioEngine(): AudioEngine {
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+      }
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
       }
     };
   }, []);

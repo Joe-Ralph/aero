@@ -24,9 +24,15 @@ export function Sender() {
   const handleStartTransfer = async () => {
     if (!chunkingState.metadata || !selectedFile) return;
     
-    await initialize();
-    await sendFile(chunkingState.chunks, chunkingState.metadata);
     setView('transmitting');
+    
+    try {
+      await initialize();
+      await sendFile(chunkingState.chunks, chunkingState.metadata);
+    } catch (err) {
+      console.error('Transfer failed:', err);
+      setView('picker');
+    }
   };
 
   const handleCancel = () => {

@@ -26,32 +26,32 @@ export function useAudioEngine(): AudioEngine {
     error: null,
   });
   
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const quietRef = useRef<typeof Quiet | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const transmitterRef = useRef<any>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const receiverRef = useRef<any>(null);
-  const onChunkRef = useRef<((data: Uint8Array) => void) | null>(null);
+  const quietRef = useRef<Quiet | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const requestMicrophone = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Keep stream active - don't stop it
       return stream;
     } catch (err) {
       throw new Error('Microphone access denied. Please enable microphone permissions in your browser settings.');
     }
   }, []);
 
-  const initialize = useCallback(async (_stream?: MediaStream) => {
+  const initialize = useCallback(async (stream?: MediaStream) => {
     try {
       setState(prev => ({ ...prev, error: null }));
-      await Quiet.init();
-      quietRef.current = Quiet;
-      const profile = Quiet.getProfile(QUIET_PROFILE);
-      transmitterRef.current = Quiet.createTransmitter(profile);
-      receiverRef.current = Quiet.createReceiver(profile);
+      
+      const audioContext = new AudioContext();
+      const profile = QUIET_PROFILE;
+      
+      quietRef.current = new Quiet(audioContext, profile);
+      await quietRef.current.init();
+      
+      if (stream) {
+        streamRef.current = stream;
+      }
+      
       setState(prev => ({ ...prev, isReady: true }));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to initialize audio';
@@ -61,51 +61,43 @@ export function useAudioEngine(): AudioEngine {
   }, []);
 
   const transmit = useCallback(async (data: Uint8Array) => {
-    if (!quietRef.current || !transmitterRef.current) {
+    if (!quietRef.current) {
       throw new Error('Audio not initialized');
     }
     setState(prev => ({ ...prev, isTransmitting: true }));
     try {
-      await new Promise<void>((resolve, reject) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        transmitterRef.current.transmit(data, () => {
-          resolve();
-        }, (err: Error) => {
-          reject(err);
-        });
-      });
+      const payload = new TextDecoder().decode(data);
+      await quietRef.current.transmit({ payload, clampFrame: false });
     } finally {
       setState(prev => ({ ...prev, isTransmitting: false }));
     }
   }, []);
 
   const startReceiving = useCallback((onChunk: (data: Uint8Array) => void) => {
-    if (!quietRef.current || !receiverRef.current) {
+    if (!quietRef.current) {
       throw new Error('Audio not initialized');
     }
-    onChunkRef.current = onChunk;
     
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    receiverRef.current.onReceive((payload: any) => {
-      const data = new Uint8Array(payload);
-      onChunkRef.current?.(data);
+    quietRef.current.receive((payload: string) => {
+      const data = new TextEncoder().encode(payload);
+      onChunk(data);
     });
     
-    receiverRef.current.start();
     setState(prev => ({ ...prev, isReceiving: true }));
   }, []);
 
   const stopReceiving = useCallback(() => {
-    if (receiverRef.current) {
-      receiverRef.current.stop();
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
     }
     setState(prev => ({ ...prev, isReceiving: false }));
   }, []);
 
   useEffect(() => {
     return () => {
-      if (receiverRef.current) {
-        receiverRef.current.destroy();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
       }
     };
   }, []);
